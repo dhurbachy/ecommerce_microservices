@@ -1,0 +1,36 @@
+# --- Python Virtual Environments ---
+venv/
+.venv/
+env/
+ENV/
+pyvenv.cfg
+
+# --- Python Cache & Compiled Code ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Environment Variables & Secrets ---
+.env
+.env.*
+!.env.example
+secrets.json
+
+# --- IDE & Editor Settings ---
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# --- Logs ---
+*.log
+logs/
+
+# --- Local Databases (If added later) ---
+*.db
+*.sqlite3
