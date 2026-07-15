@@ -4,18 +4,17 @@ import uvicorn
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from google.genai.types import HttpOptions, HttpRetryOptions
 from database import engine, SessionLocal
 from models import Base
+from routers import order_routes
 from config import settings
 
 @asynccontextmanager
 async def lifespan(app:FastAPI):
-   Base.metadata.create_all(bind=engine)
-
-   yield
-
-   engine.dispose()
+    async with engine.begin() as conn:
+         await conn.run_sync(Base.metadata.create_all)
+    yield
+    engine.dispose()
 
 app=FastAPI(title="Order Services",lifespan=lifespan)
 
@@ -28,7 +27,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-# app.include_router(auth_router.router,prefix="/api")
+app.include_router(order_routes.router,prefix="/api/v1")
 # app.include_router(candidate.router,prefix="/api")
 
 @app.exception_handler(Exception)
