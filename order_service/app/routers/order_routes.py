@@ -5,7 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from schemas import OrderCreate, OrderResponse
 from services.order_service import OrderService
-
+from aiokafka import AIOKafkaProducer
+from kafka_client import get_kafka_producer
 # Assume you have a session dependency injected from your database setup file
 from database import get_db
 
@@ -19,14 +20,15 @@ router = APIRouter(prefix="/orders", tags=["Orders"])
 )
 async def place_order(
     payload: OrderCreate, 
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    producer:AIOKafkaProducer=Depends(get_kafka_producer)
 ):
     """
     Submits a checkout request. Creates an order entry locally in a PENDING state,
     and returns immediately while Kafka handles inventory checks in the background.
     """
     try:
-        order = await OrderService.create_pending_order(payload=payload, db=db)
+        order = await OrderService.create_pending_order(payload=payload, db=db,producer=producer)
         return order
     except Exception as e:
         raise HTTPException(

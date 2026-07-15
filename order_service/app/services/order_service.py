@@ -1,4 +1,5 @@
 import uuid
+import json
 import logging
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,13 +8,14 @@ from sqlalchemy.orm import selectinload
 
 from models import Order, OrderItem, OrderStatus, OrderCancellationReason
 from schemas import OrderCreate
-
+from aiokafka import AIOKafkaProducer
+from config import settings
 # Initialize the logger for this service module
 logger = logging.getLogger("uvicorn.error")
 
 class OrderService:
     @staticmethod
-    async def create_pending_order(payload: OrderCreate, db: AsyncSession) -> Order:
+    async def create_pending_order(payload: OrderCreate, db: AsyncSession,producer:AIOKafkaProducer) -> Order:
         """
         Creates a new Order in PENDING status, attaches its items with 
         placeholder snapshot values, saves to database, and triggers 
@@ -30,6 +32,8 @@ class OrderService:
                 cancellation_reason=OrderCancellationReason.NONE,
                 cancellation_detail=None
             )
+
+            kafka_items=[]
             
             for item in payload.items:
                 logger.debug(f"Appending line item - Product ID: {item.product_id}, Qty: {item.quantity}")
@@ -41,6 +45,10 @@ class OrderService:
                     price_at_purchase=0.00         # Overwritten asynchronously by Kafka
                 )
                 new_order.items.append(order_item)
+                kafka_items.append({
+                    "product_id":str(item.product_id),
+                    "quantity":item.quantity
+                })
                 
             db.add(new_order)
             
@@ -50,15 +58,26 @@ class OrderService:
             logger.info(f"Database write successful. Refreshing fields for Order ID: {new_order.id}")
             await db.refresh(new_order, ["items"])
             
-            # KEY WORKFLOW STEP FOR KAFKA:
-            # Here you will invoke your producer helper to drop an event onto "order-events"
-            # Example: await kafka_producer.send("order-events", {"order_id": str(new_order.id), "items": [...]})
+            event_dict = {
+            "event_type": "ORDER_CREATED",
+            "order_id": str(new_order.id),
+            "customer_id": str(new_order.customer_id),
+            "items": kafka_items
+             }
+            
+            event_bytes = json.dumps(event_dict).encode("utf-8")
+            await producer.send_and_wait(
+              topic=settings.KAFKA_TOPIC,
+              value=event_bytes
+            )
+        
             
             logger.info(f"Order initialization sequence completed successfully for Order ID: {new_order.id}")
             return new_order
 
         except Exception as e:
             logger.error(f"CRITICAL: Failed inside create_pending_order block. Error: {str(e)}", exc_info=True)
+            db.rollback()
             raise e
 
     @staticmethod
