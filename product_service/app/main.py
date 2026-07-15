@@ -8,13 +8,15 @@ from database import engine, SessionLocal
 from models import Base
 from routers import product_routes
 from config import settings
-
+from kafka_client import init_kafka_consumer,close_kafka_consumer
 @asynccontextmanager
 async def lifespan(app:FastAPI):
+    await init_kafka_consumer()
     async with engine.begin() as conn:
          await conn.run_sync(Base.metadata.create_all)
     yield
     engine.dispose()
+    await close_kafka_consumer()
 
 
 app=FastAPI(title="Product Services",lifespan=lifespan)
