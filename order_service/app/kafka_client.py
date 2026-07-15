@@ -1,16 +1,22 @@
 from fastapi import HTTPException, status
-from aiokafka import AIOKafkaProducer
+from aiokafka import AIOKafkaProducer,AIOKafkaConsumer
 from aiokafka.admin import AIOKafkaAdminClient, NewTopic
 from aiokafka.errors import TopicAlreadyExistsError
 from config import settings
-
+import asyncio
 kafka_resources = {}
+
+kafka_consumer_resources = {
+    "consumer": None,
+    "task": None,
+    "running": False
+}
 
 async def init_kafka_producer():
     """Initializes topics and starts the Kafka producer wrapper."""
     
     # 1. 🚀 Programmatically ensure the topic exists BEFORE starting the producer
-    admin = AIOKafkaAdminClient(bootstrap_servers=settings.KAFKA_BOOTSTARP_SERVERS)
+    admin = AIOKafkaAdminClient(bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS)
     await admin.start()
     try:
         new_topic = NewTopic(
@@ -27,7 +33,7 @@ async def init_kafka_producer():
 
     # 2. Start the actual producer client safely
     producer = AIOKafkaProducer(
-        bootstrap_servers=settings.KAFKA_BOOTSTARP_SERVERS,
+        bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
         # acks=settings.kafka_acks,
         # retries=settings.kafka_retries,
         # retry_backoff_ms=settings.kafka_retry_backoff_ms,
@@ -54,3 +60,66 @@ def get_kafka_producer() -> AIOKafkaProducer:
             detail="Kafka broker connection unavailable"
         )
     return producer
+
+
+async def _message_polling_loop():
+    """Background loop that continuously fetches incoming messages."""
+    consumer = kafka_consumer_resources["consumer"]
+    print(f"🚀 Kafka Consumer loop active. Polling topic: '{settings.KAFKA_TOPIC}'")
+    
+    try:
+        while kafka_consumer_resources["running"]:
+            try:
+                # Poll with a 1-second timeout so the loop stays responsive to shutdown signals
+                msg_set = await consumer.getmany(timeout_ms=1000)
+                
+                for tp, messages in msg_set.items():
+                    for msg in messages:
+                        payload = msg.value.decode("utf-8")
+                        print(f"📥 [Consumer] Received on partition {tp.partition}: {payload}")
+                        
+                        # Add your message parsing or DB processing tasks here
+                        
+            except Exception as loop_error:
+                print(f"⚠️ Error inside consumer execution loop: {loop_error}")
+                await asyncio.sleep(2)  # Prevent high-frequency spinning on broken states
+                
+    except asyncio.CancelledError:
+        print("🛑 Consumer task execution cancelled directly.")
+
+async def init_kafka_consumer():
+    """Starts the Kafka client and schedules the background polling task."""
+    consumer = AIOKafkaConsumer(
+        settings.KAFKA_TOPIC,
+        bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
+        group_id=settings.KAFKA_CONSUMER_GROUP_ID,
+        auto_offset_reset="earliest",
+        enable_auto_commit=False
+    )
+    await consumer.start()
+    
+    kafka_consumer_resources["consumer"] = consumer
+    kafka_consumer_resources["running"] = True
+    
+    # Schedule the polling loop task inside FastAPI's running async environment
+    kafka_consumer_resources["task"] = asyncio.create_task(_message_polling_loop())
+
+
+
+async def close_kafka_consumer():
+    """Gracefully winds down the background worker and terminates broker connection."""
+    print("🔌 Stopping Kafka Consumer worker background threads...")
+    kafka_consumer_resources["running"] = False
+    
+    task = kafka_consumer_resources.get("task")
+    if task:
+        try:
+            await asyncio.wait_for(task, timeout=5.0)
+        except asyncio.TimeoutError:
+            print("⏳ Consumer loop hung during cleanup. Requesting hard cancellation.")
+            task.cancel()
+            
+    consumer = kafka_consumer_resources.get("consumer")
+    if consumer:
+        await consumer.stop()
+    print("✅ Kafka Consumer context fully closed.")

@@ -13,9 +13,9 @@ class OrderSettings(BaseSettings):
 
    DATABASE_URL:str=Field(default="sqlite:///./order_service.db",validation_alias="ORDER_DATABASE_URL")
 
-   KAFKA_BOOTSTARP_SERVERS:str=Field(default="localhost:9092",validation_alias="KAFKA_BOOTSTARP_SERVERS")
+   KAFKA_BOOTSTRAP_SERVERS:str=Field(default="localhost:9092",validation_alias="KAFKA_BOOTSTRAP_SERVERS")
    KAFKA_TOPIC:str=Field(default="order-events",validation_alias="KAFKA_ORDER_TOPIC")
-   KAFKA_CONSUMER_GROUP_ID:str=Field(default="product-service-group",validation_alias="KAFKA_CONSUMER_GROUP_ID")
+   KAFKA_CONSUMER_GROUP_ID:str=Field(default="order-service-group",validation_alias="KAFKA_ORDER_CONSUMER_GROUP_ID")
 
 
    JWT_SECRET:str=Field(default="default_jwt_secret",validation_alias="JWT_SECRET")
