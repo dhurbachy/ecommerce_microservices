@@ -1,14 +1,33 @@
 from fastapi import HTTPException, status
 from aiokafka import AIOKafkaProducer
+from aiokafka.admin import AIOKafkaAdminClient, NewTopic
+from aiokafka.errors import TopicAlreadyExistsError
 from config import settings
 
-# Global dictionary placeholder to store the live producer instance safely
 kafka_resources = {}
 
 async def init_kafka_producer():
-    """Initializes the Kafka producer wrapper using settings."""
+    """Initializes topics and starts the Kafka producer wrapper."""
+    
+    # 1. 🚀 Programmatically ensure the topic exists BEFORE starting the producer
+    admin = AIOKafkaAdminClient(bootstrap_servers=settings.KAFKA_BOOTSTARP_SERVERS)
+    await admin.start()
+    try:
+        new_topic = NewTopic(
+            name=settings.KAFKA_TOPIC, 
+            num_partitions=1, 
+            replication_factor=1
+        )
+        await admin.create_topics(new_topics=[new_topic])
+        print(f"✅ Successfully created missing Kafka topic: {settings.KAFKA_TOPIC}")
+    except TopicAlreadyExistsError:
+        print(f"ℹ️ Kafka topic '{settings.kafka_order_topic}' already exists. Skipping creation.")
+    finally:
+        await admin.close()
+
+    # 2. Start the actual producer client safely
     producer = AIOKafkaProducer(
-        bootstrap_servers=settings.kafka_bootstrap_servers,
+        bootstrap_servers=settings.KAFKA_BOOTSTARP_SERVERS,
         # acks=settings.kafka_acks,
         # retries=settings.kafka_retries,
         # retry_backoff_ms=settings.kafka_retry_backoff_ms,
@@ -24,12 +43,10 @@ async def init_kafka_producer():
     kafka_resources["producer"] = producer
 
 async def close_kafka_producer():
-    """Clean shutdown for Kafka connections."""
     if "producer" in kafka_resources:
         await kafka_resources["producer"].stop()
 
 def get_kafka_producer() -> AIOKafkaProducer:
-    """Dependency Injection provider function for API routes."""
     producer = kafka_resources.get("producer")
     if not producer:
         raise HTTPException(
