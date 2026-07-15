@@ -8,13 +8,17 @@ from database import engine, SessionLocal
 from models import Base
 from routers import order_routes
 from config import settings
-
+from aiokafka import AIOKafkaProducer
+from kafka_client import init_kafka_producer,close_kafka_producer,get_kafka_producer
+kafka_resources={}
 @asynccontextmanager
 async def lifespan(app:FastAPI):
+    await init_kafka_producer()
     async with engine.begin() as conn:
          await conn.run_sync(Base.metadata.create_all)
     yield
     engine.dispose()
+    await close_kafka_producer()
 
 app=FastAPI(title="Order Services",lifespan=lifespan)
 
