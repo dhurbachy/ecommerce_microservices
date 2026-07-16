@@ -1,9 +1,13 @@
 from fastapi import HTTPException, status
-from aiokafka import AIOKafkaProducer,AIOKafkaConsumer
+from aiokafka import AIOKafkaProducer,AIOKafkaConsumer,OffsetAndMetadata
 from aiokafka.admin import AIOKafkaAdminClient, NewTopic
 from aiokafka.errors import TopicAlreadyExistsError
 from config import settings
 import asyncio
+import json
+import uuid
+from services.product_service import ProductService
+from database import SessionLocal
 kafka_resources = {}
 
 kafka_consumer_resources = {
@@ -79,6 +83,32 @@ async def _message_polling_loop():
                         print(f"📥 [Consumer] Received on partition {tp.partition}: {payload}")
                         
                         # Add your message parsing or DB processing tasks here
+                        async with SessionLocal() as db:
+                            try:
+                                event_data=json.loads(payload)
+                                if event_data.get("event_type")=="ORDER_CREATED":
+                                    items=event_data.get('items',[])
+                                    for item in items:
+                                        product_id_str=item.get('product_id')
+                                        quantity=item.get("quanitity",0)
+                                        product_uuid=uuid.UUID(product_id_str)
+                                        quantity_delta = -abs(int(item.get("quantity", 0)))
+                                        await ProductService.update_inventory_stock(
+                                            product_id=product_uuid,
+                                            quantity_delta=quantity_delta,
+                                            db=db
+
+                                        )
+                                tp_meta = {tp: OffsetAndMetadata(msg.offset + 1, "")}
+                                await consumer.commit(tp_meta)
+                                print(f"✅ [Kafka] Successfully committed offset {msg.offset + 1} for partition {tp.partition}")
+                            
+                            except json.JSONDecodeError:
+                                print(f"❌ Failed to parse JSON payload on partition {tp.partition}")
+                            except ValueError as ve:
+                                    print(f"⚠️ Validation error (e.g., Insufficient stock or bad UUID): {ve}")
+                            except Exception as msg_error:
+                                    print(f"❌ Failed processing individual message: {msg_error}")
                         
             except Exception as loop_error:
                 print(f"⚠️ Error inside consumer execution loop: {loop_error}")
