@@ -17,7 +17,7 @@ async def lifespan(app:FastAPI):
     async with engine.begin() as conn:
          await conn.run_sync(Base.metadata.create_all)
     yield
-    engine.dispose()
+    await engine.dispose()
     await close_kafka_producer()
 
 app=FastAPI(title="Order Services",lifespan=lifespan)
@@ -50,5 +50,5 @@ def health():
     return {"status":"operational"}
 
 
-if __name__=="__main__":
-    uvicorn.run("main:app",host=settings.BACKEND_HOST,port=settings.BACKEND_PORT,reload=True)
+# if __name__=="__main__":
+#     uvicorn.run("main:app",host=settings.BACKEND_HOST,port=settings.BACKEND_PORT,reload=True)

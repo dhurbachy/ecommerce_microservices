@@ -11,7 +11,7 @@ class OrderSettings(BaseSettings):
    BACKEND_HOST:str=Field(default="0.0.0.0",validation_alias="ORDER_BACKEND_HOST")
    BACKEND_PORT:int=Field(default=8001,validation_alias="ORDER_BACKEND_PORT")
 
-   DATABASE_URL:str=Field(default="sqlite:///./order_service.db",validation_alias="ORDER_DATABASE_URL")
+   DATABASE_URL:str=Field(default="sqlite+aiosqlite:///./order.db",validation_alias="ORDER_DATABASE_URL")
 
    KAFKA_BOOTSTRAP_SERVERS:str=Field(default="localhost:9092",validation_alias="KAFKA_BOOTSTRAP_SERVERS")
    KAFKA_TOPIC:str=Field(default="order-events",validation_alias="KAFKA_ORDER_TOPIC")

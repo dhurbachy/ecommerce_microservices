@@ -5,6 +5,7 @@ from config import settings
 # 1. CRITICAL: Ensure settings.DATABASE_URL starts with an async driver prefix
 # E.g., "postgresql+asyncpg://user:password@localhost:5432/orders_db"
 # If it is missing "+asyncpg", modify your config load file to add it.
+
 engine = create_async_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,

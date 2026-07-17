@@ -1,0 +1,52 @@
+
+services:
+ 
+  order-service:
+    build:
+      context: .
+      dockerfile: order_service/Dockerfile
+    restart: always
+    ports:
+      - "8001:8001"
+    volumes:
+      - order_db_volume:/app
+    environment:
+      - BACKEND_HOST=0.0.0.0
+      - BACKEND_PORT=8001
+      - ORDER_DATABASE_URL=sqlite+aiosqlite:////app/orders.db
+      - KAFKA_BOOTSTRAP_SERVERS=host.docker.internal:9092 
+      - KAFKA_CONSUME_TOPIC=order-events
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - ecommerce-prod-net
+
+  
+  product-service:
+    build:
+      context: .
+      dockerfile: product_service/Dockerfile
+    restart: always
+    ports:
+      - "8002:8002"
+    volumes:
+      - product_db_volume:/app
+    environment:
+      - BACKEND_HOST=0.0.0.0
+      - BACKEND_PORT=8002
+      - PRODUCT_DATABASE_URL=sqlite+aiosqlite:////app/product.db
+      - KAFKA_BOOTSTRAP_SERVERS=host.docker.internal:9092 
+      - KAFKA_CONSUME_TOPIC=product-events
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - ecommerce-prod-net
+
+# 🚀 DECLARE THE VOLUMES FOR PRODUCTION PERSISTENCE
+volumes:
+  order_db_volume:
+  product_db_volume:
+
+networks:
+  ecommerce-prod-net:
+    driver: bridge
