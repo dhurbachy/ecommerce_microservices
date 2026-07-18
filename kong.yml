@@ -1,0 +1,32 @@
+_format_version: "3.0"
+
+services:
+  - name: order-microservice
+    host: order-service
+    port: 8001
+    protocol: http
+    routes:
+      - name: order-api-route
+        paths:
+          - /api/v1/orders
+        strip_path: false
+      - name: order-docs-route
+        paths:
+          - /order-service/docs
+          - /order-service/openapi.json
+        strip_path: false
+
+  - name: product-microservice
+    host: product-service
+    port: 8002
+    protocol: http
+    routes:
+      - name: product-api-route
+        paths:
+          - /api/v1/products
+        strip_path: false
+      - name: product-docs-route
+        paths:
+          - /product-service/docs
+          - /product-service/openapi.json
+        strip_path: false

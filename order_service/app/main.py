@@ -20,7 +20,7 @@ async def lifespan(app:FastAPI):
     await engine.dispose()
     await close_kafka_producer()
 
-app=FastAPI(title="Order Services",lifespan=lifespan)
+app=FastAPI(title="Order Services",lifespan=lifespan, docs_url="/order-service/docs",openapi_url="/order-service/openapi.json")
 
 origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
 

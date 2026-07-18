@@ -19,7 +19,7 @@ async def lifespan(app:FastAPI):
     await close_kafka_consumer()
 
 
-app=FastAPI(title="Product Services",lifespan=lifespan)
+app=FastAPI(title="Product Services",lifespan=lifespan,docs_url="/product-service/docs", openapi_url="/product-service/openapi.json")
 origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
 
 app.add_middleware(
