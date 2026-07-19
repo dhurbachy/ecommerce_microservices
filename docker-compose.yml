@@ -59,10 +59,29 @@ services:
     networks:
       - ecommerce-prod-net
 
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth_service/Dockerfile
+    restart: always
+    volumes:
+      - auth_db_volume:/app
+    environment:
+      -  AUTH_BACKEND_HOST=0.0.0.0
+      - AUTH_BACKEND_PORT=8003
+      - AUTH_DATABASE_URL=sqlite+aiosqlite:////app/auth.db
+      - JWT_SECRET="supersecretkey12345"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+     - ecommerce-prod-net
+
+
 # 🚀 DECLARE THE VOLUMES FOR PRODUCTION PERSISTENCE
 volumes:
   order_db_volume:
   product_db_volume:
+  auth_db_volume:
 
 networks:
   ecommerce-prod-net:
