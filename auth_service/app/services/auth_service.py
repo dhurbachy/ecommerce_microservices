@@ -33,3 +33,18 @@ async def authenticate_user(db:AsyncSession,email:str,password:str)->User:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="Account Disabled")
     return user
 
+
+# ---- Refresh token storage ----
+
+async def _store_refresh_token(db: AsyncSession, user_id: str, raw_token: str, family_id: str) -> RefreshToken:
+    row = RefreshToken(
+        user_id=user_id,
+        token_hash=hash_token(raw_token),
+        family_id=family_id,
+        expires_at=utcnow() + timedelta(minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES),
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return row
+
