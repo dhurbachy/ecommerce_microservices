@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from models import User
 from security import decode_access_token
-from services import get_user_by_id
+from services.auth_service import get_user_by_id
 
 bearer_scheme = HTTPBearer()
 
