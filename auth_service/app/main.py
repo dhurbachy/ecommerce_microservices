@@ -1,8 +1,45 @@
-from fastapi import FastAPI
+from fastapi import FastAPI,Request,status
+from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
+import os
 from config import settings
+from database import engine,Base
+from contextlib import asynccontextmanager
+from routers import auth_routes
+@asynccontextmanager
+async def lifespan(app:FastAPI):
+    async with engine.begin() as conn:
+         await conn.run_sync(Base.metadata.create_all)
+    yield
+    engine.dispose()
 
-app=FastAPI(title="Auth Services")
+
+app=FastAPI(title="Auth Services",lifespan=lifespan,docs_url="/auth-service/docs",openapi_url="/auth-servie/openapi.json")
+origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+app.add_middleware(
+CORSMiddleware,
+allow_origins=['*'],
+allow_credentials=["*",],
+allow_headers=["*"],
+allow_methods=["*"]
+)
+app.include_router(auth_routes.router,prefix="/api/v1")
+
+@app.exception_handler(Exception)
+async def catchall_error_boundary(request: Request, exc: Exception):
+   
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "An internal operational error occurred"},
+    )
+
+@app.get("/health")
+def health():
+    """
+    Server Operational Verfication
+    """
+    return {"status":"operational"}
 
 if __name__=="__main__":
-    uvicorn.run("main:app",host=settings.BACKEND_HOST,port=settings.BACKEND_PORT,reload=True)
+    uvicorn.run("main:app",host=settings.BACKEND_HOST,port=int(settings.BACKEND_PORT),reload=True)

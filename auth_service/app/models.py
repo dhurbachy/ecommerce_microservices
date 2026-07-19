@@ -13,7 +13,7 @@ def utcnow()->datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class User(Base):
-    __table___="users"
+    __tablename__="users"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
