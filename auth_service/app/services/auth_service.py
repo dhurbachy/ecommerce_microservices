@@ -121,3 +121,9 @@ async def refresh_tokens(db: AsyncSession, raw_refresh_token: str) -> TokenPair:
     await db.commit()
 
     return new_pair
+
+
+async def logout(db: AsyncSession, raw_refresh_token: str) -> None:
+    row = await _get_refresh_token_by_raw(db, raw_refresh_token)
+    if row is not None and row.revoked_at is None:
+        await _revoke_token_row(db, row)
