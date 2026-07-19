@@ -3,10 +3,9 @@ from pathlib import Path
 from pydantic import Field
 BASE_DIR=Path(__file__).resolve().parent.parent.parent
 ENV_FILE=BASE_DIR / ".env"
-
 class AuthSettings(BaseSettings):
 
-    APP_NAME="Auth Services"
+    APP_NAME:str="Auth Services"
     ENVIRONMENT:str=Field(default="production",validation_alias="APP_ENV")
     BACKEND_HOST:str=Field(default="0.0.0.0",validation_alias="AUTH_BACKEND_HOST")
     BACKEND_PORT:str=Field(default=8003,validation_alias="AUTH_BACKEND_PORT")
@@ -21,6 +20,7 @@ class AuthSettings(BaseSettings):
     )
        
     model_config=SettingsConfigDict(env_file=ENV_FILE,extra="ignore")
+
 
 
 settings=AuthSettings()
