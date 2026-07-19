@@ -8,7 +8,7 @@ class AuthSettings(BaseSettings):
     APP_NAME:str="Auth Services"
     ENVIRONMENT:str=Field(default="production",validation_alias="APP_ENV")
     BACKEND_HOST:str=Field(default="0.0.0.0",validation_alias="AUTH_BACKEND_HOST")
-    BACKEND_PORT:str=Field(default=8003,validation_alias="AUTH_BACKEND_PORT")
+    BACKEND_PORT:int=Field(default=8003,validation_alias="AUTH_BACKEND_PORT")
     DATABASE_URL:str=Field(default="sqlite+aiosqlite:///./auth.db",validation_alias="AUTH_DATABASE_URL")
     JWT_SECRET: str = Field(validation_alias="JWT_SECRET")
     JWT_ALGORITHM: str = Field(default="HS256", validation_alias="JWT_ALGORITHM")

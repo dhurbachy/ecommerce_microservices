@@ -15,7 +15,7 @@ async def lifespan(app:FastAPI):
     engine.dispose()
 
 
-app=FastAPI(title="Auth Services",lifespan=lifespan,docs_url="/auth-service/docs",openapi_url="/auth-servie/openapi.json")
+app=FastAPI(title="Auth Services",lifespan=lifespan,docs_url="/auth-service/docs",openapi_url="/auth-service/openapi.json")
 origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
 app.add_middleware(
 CORSMiddleware,
@@ -41,5 +41,5 @@ def health():
     """
     return {"status":"operational"}
 
-if __name__=="__main__":
-    uvicorn.run("main:app",host=settings.BACKEND_HOST,port=int(settings.BACKEND_PORT),reload=True)
+# if __name__=="__main__":
+    # uvicorn.run("main:app",host=settings.BACKEND_HOST,port=int(settings.BACKEND_PORT),reload=True)
