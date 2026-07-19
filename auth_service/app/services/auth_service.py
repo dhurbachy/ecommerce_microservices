@@ -48,6 +48,12 @@ async def _store_refresh_token(db: AsyncSession, user_id: str, raw_token: str, f
     await db.refresh(row)
     return row
 
+async def _get_refresh_token_by_raw(db: AsyncSession, raw_token: str) -> RefreshToken | None:
+    result = await db.execute(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_token(raw_token))
+    )
+    return result.scalar_one_or_none()
+
 async def _revoke_token_row(db: AsyncSession, row: RefreshToken, replaced_by: str | None = None) -> bool:
     """Atomically revoke a row only if not already revoked.
     Returns False if a concurrent request already won the race."""
@@ -77,3 +83,41 @@ async def login(db: AsyncSession, email: str, password: str) -> TokenPair:
     user = await authenticate_user(db, email, password)
     family_id = new_uuid()  # new lineage for this login session
     return await issue_token_pair(db, user, family_id)
+
+async def refresh_tokens(db: AsyncSession, raw_refresh_token: str) -> TokenPair:
+    row = await _get_refresh_token_by_raw(db, raw_refresh_token)
+
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+
+    if row.revoked_at is not None:
+        # Reuse of an already-rotated token signals theft/leak.
+        # Small grace window absorbs harmless client-side retries/races.
+        age = (utcnow() - row.revoked_at).total_seconds()
+        if age > settings.REFRESH_REUSE_GRACE_SECONDS:
+            await _revoke_family(db, row.family_id)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Refresh token reuse detected; session revoked",
+            )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+
+    if row.expires_at < utcnow():
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token expired")
+
+    user = await get_user_by_id(db, row.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+
+    # Claim the right to rotate this token before creating anything new,
+    # so a lost race never leaves an orphaned token row behind.
+    won = await _revoke_token_row(db, row)
+    if not won:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Concurrent refresh, retry")
+
+    new_pair = await issue_token_pair(db, user, row.family_id)
+    new_row = await _get_refresh_token_by_raw(db, new_pair.refresh_token)
+    row.replaced_by = new_row.id
+    await db.commit()
+
+    return new_pair
