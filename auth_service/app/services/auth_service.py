@@ -48,3 +48,13 @@ async def _store_refresh_token(db: AsyncSession, user_id: str, raw_token: str, f
     await db.refresh(row)
     return row
 
+async def _revoke_token_row(db: AsyncSession, row: RefreshToken, replaced_by: str | None = None) -> bool:
+    """Atomically revoke a row only if not already revoked.
+    Returns False if a concurrent request already won the race."""
+    result = await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.id == row.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=utcnow(), replaced_by=replaced_by)
+    )
+    await db.commit()
+    return result.rowcount == 1
