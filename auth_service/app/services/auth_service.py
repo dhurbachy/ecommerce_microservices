@@ -66,3 +66,14 @@ async def _revoke_family(db: AsyncSession, family_id: str) -> None:
         .values(revoked_at=utcnow())
     )
     await db.commit()
+
+async def issue_token_pair(db: AsyncSession, user: User, family_id: str) -> TokenPair:
+    raw_refresh = generate_refresh_token()
+    await _store_refresh_token(db, user.id, raw_refresh, family_id)
+    access_token = create_access_token(user.id, user.role_list)
+    return TokenPair(access_token=access_token, refresh_token=raw_refresh)
+
+async def login(db: AsyncSession, email: str, password: str) -> TokenPair:
+    user = await authenticate_user(db, email, password)
+    family_id = new_uuid()  # new lineage for this login session
+    return await issue_token_pair(db, user, family_id)
