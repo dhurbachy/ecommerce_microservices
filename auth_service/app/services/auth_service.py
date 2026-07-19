@@ -14,3 +14,13 @@ async def get_user_by_email(db:AsyncSession,email:str)->User|None:
 
 async def get_user_by_id(db:AsyncSession,user_id:str)->User|None:
     return await db.get(User,user_id)
+
+async def create_user(db:AsyncSession,email:str,password:str)->User:
+    existing=await get_user_by_email(db,email)
+    if existing:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="Email Already Registered")
+    user=User(email=email,hashed_password=hash_password(password))
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return user
