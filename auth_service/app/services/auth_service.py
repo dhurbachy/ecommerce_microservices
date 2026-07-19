@@ -58,3 +58,11 @@ async def _revoke_token_row(db: AsyncSession, row: RefreshToken, replaced_by: st
     )
     await db.commit()
     return result.rowcount == 1
+
+async def _revoke_family(db: AsyncSession, family_id: str) -> None:
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.family_id == family_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=utcnow())
+    )
+    await db.commit()
