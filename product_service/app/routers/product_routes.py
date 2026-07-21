@@ -1,14 +1,16 @@
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from schemas import ProductCreate, ProductResponse, ProductInventoryUpdate
 from services.product_service import ProductService
 
 # Injected from the Product Service's own isolated database configuration module
 from database import get_db  
+bearer_scheme = HTTPBearer()
 
-router = APIRouter(prefix="/products", tags=["Products"])
+router = APIRouter(prefix="/products", tags=["Products"],dependencies=[Depends(bearer_scheme)])
 
 @router.post(
     "/", 
