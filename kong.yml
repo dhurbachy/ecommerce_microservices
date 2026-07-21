@@ -1,5 +1,12 @@
 _format_version: "3.0"
 
+
+plugins:
+  - name: jwt
+    config: 
+     claims_to_verify: 
+       - exp
+       
 services:
   - name: order-microservice
     host: order-service

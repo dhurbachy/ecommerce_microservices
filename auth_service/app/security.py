@@ -17,6 +17,7 @@ def verify_password(password:str,hashed:str)->bool:
 def create_access_token(user_id: str, roles: list[str]) -> str:
     now = datetime.now(timezone.utc)
     payload = {
+        "iss": "my-auth-service",
         "sub": user_id,
         "roles": roles,
         "iat": now,
