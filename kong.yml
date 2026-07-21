@@ -1,12 +1,6 @@
 _format_version: "3.0"
 
 
-plugins:
-  - name: jwt
-    config: 
-     claims_to_verify: 
-       - exp
-       
 services:
   - name: order-microservice
     host: order-service
@@ -17,11 +11,17 @@ services:
         paths:
           - /api/v1/orders
         strip_path: false
+        plugins:
+          - name: jwt
+            config: 
+             claims_to_verify:
+              - exp
       - name: order-docs-route
         paths:
           - /order-service/docs
           - /order-service/openapi.json
         strip_path: false
+       
 
   - name: product-microservice
     host: product-service
@@ -52,3 +52,13 @@ services:
          - /auth-service/docs
          - /auth-service/openapi.json
        strip_path: false
+
+
+consumers:
+  - username: microservice-client
+
+jwt_secrets:
+  - consumer: microservice-client
+    key: "my-auth-service"
+    secret: "supersecretkey12345"
+    algorithm: HS256

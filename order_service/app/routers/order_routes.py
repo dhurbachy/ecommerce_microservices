@@ -2,15 +2,22 @@ import uuid
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from schemas import OrderCreate, OrderResponse
 from services.order_service import OrderService
 from aiokafka import AIOKafkaProducer
 from kafka_client import get_kafka_producer
 # Assume you have a session dependency injected from your database setup file
 from database import get_db
+bearer_scheme = HTTPBearer()
+async def validate_gateway_token(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)
+):
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return credentials
 
-router = APIRouter(prefix="/orders", tags=["Orders"])
+router = APIRouter(prefix="/orders", tags=["Orders"],dependencies=[Depends(validate_gateway_token)],)
 
 @router.post(
     "/", 
@@ -21,7 +28,8 @@ router = APIRouter(prefix="/orders", tags=["Orders"])
 async def place_order(
     payload: OrderCreate, 
     db: AsyncSession = Depends(get_db),
-    producer:AIOKafkaProducer=Depends(get_kafka_producer)
+    producer:AIOKafkaProducer=Depends(get_kafka_producer),
+    current_token: HTTPAuthorizationCredentials = Depends(validate_gateway_token)
 ):
     """
     Submits a checkout request. Creates an order entry locally in a PENDING state,
@@ -43,7 +51,9 @@ async def place_order(
 )
 async def get_order_status(
     order_id: uuid.UUID, 
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    token: HTTPAuthorizationCredentials = Depends(bearer_scheme) 
+
 ):
     """
     Used by frontends to pull state machine metrics (PENDING, PAID, CANCELLED)

@@ -1,7 +1,7 @@
 import os
 from contextlib import asynccontextmanager
 import uvicorn
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request, status,Depends                    
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from database import engine, SessionLocal
@@ -9,8 +9,12 @@ from models import Base
 from routers import order_routes
 from config import settings
 from aiokafka import AIOKafkaProducer
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+
 from kafka_client import init_kafka_producer,close_kafka_producer,get_kafka_producer
 kafka_resources={}
+bearer_scheme = HTTPBearer()
+
 @asynccontextmanager
 async def lifespan(app:FastAPI):
     await init_kafka_producer()

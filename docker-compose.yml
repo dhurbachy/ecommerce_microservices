@@ -26,11 +26,11 @@ services:
     # ports:
     #   - "8001:8001"
     volumes:
-      - order_db_volume:/app
+      - order_db_volume:/app/data
     environment:
       - BACKEND_HOST=0.0.0.0
       - BACKEND_PORT=8001
-      - ORDER_DATABASE_URL=sqlite+aiosqlite:////app/orders.db
+      - ORDER_DATABASE_URL=sqlite+aiosqlite:////app/data/orders.db
       - KAFKA_BOOTSTRAP_SERVERS=host.docker.internal:9092 
       - KAFKA_CONSUME_TOPIC=order-events
     extra_hosts:
@@ -47,11 +47,11 @@ services:
     # ports:
     #   - "8002:8002"
     volumes:
-      - product_db_volume:/app
+      - product_db_volume:/app/data
     environment:
       - BACKEND_HOST=0.0.0.0
       - BACKEND_PORT=8002
-      - PRODUCT_DATABASE_URL=sqlite+aiosqlite:////app/product.db
+      - PRODUCT_DATABASE_URL=sqlite+aiosqlite:////app/data/product.db
       - KAFKA_BOOTSTRAP_SERVERS=host.docker.internal:9092 
       - KAFKA_CONSUME_TOPIC=product-events
     extra_hosts:
@@ -65,12 +65,12 @@ services:
       dockerfile: auth_service/Dockerfile
     restart: always
     volumes:
-      - auth_db_volume:/app
+      - auth_db_volume:/app/data
     environment:
       -  AUTH_BACKEND_HOST=0.0.0.0
       - AUTH_BACKEND_PORT=8003
-      - AUTH_DATABASE_URL=sqlite+aiosqlite:////app/auth.db
-      - JWT_SECRET="supersecretkey12345"
+      - AUTH_DATABASE_URL=sqlite+aiosqlite:////app/data/auth.db
+      - JWT_SECRET=supersecretkey12345
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
