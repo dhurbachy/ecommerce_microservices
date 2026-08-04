@@ -19,6 +19,8 @@ class OrderSettings(BaseSettings):
 
 
    JWT_SECRET:str=Field(default="default_jwt_secret",validation_alias="JWT_SECRET")
+   OPA_URL:str=Field(validation_alias="OPA_URL")
+
    JWT_ALGORITHM:str=Field(default="HS256",validation_alias="JWT_ALGORITHM")
    ACCESS_TOKEN_EXPIRE_MINUTES:int=Field(default=15,validation_alias="ACCESS_TOKEN_EXPIRE_MINUTES")
 
