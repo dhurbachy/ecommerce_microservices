@@ -14,8 +14,64 @@ services:
         plugins:
           - name: jwt
             config: 
-             claims_to_verify:
-              - exp
+              key_claim_name: iss
+              claims_to_verify:
+                - exp
+          - name: pre-function
+            
+            config:
+              access:
+                - |
+                  local auth_header = kong.request.get_header("authorization")
+                  local jwt_sub, jwt_roles_csv, jwt_perms_csv = nil, "", ""
+
+                  if auth_header then
+                    local token = auth_header:match("Bearer%s+(.+)") or auth_header
+                    local payload_b64 = token:match("^[^.]+%.([^.]+)%.")
+
+                    if payload_b64 then
+                      payload_b64 = payload_b64:gsub("-", "+"):gsub("_", "/")
+                      local rem = #payload_b64 % 4
+                      if rem == 2 then payload_b64 = payload_b64 .. "=="
+                      elseif rem == 3 then payload_b64 = payload_b64 .. "=" end
+
+                      local payload_json = ngx.decode_base64(payload_b64)
+                      if payload_json then
+                        jwt_sub = payload_json:match('"sub"%s*:%s*"([^"]+)"')
+
+                        local roles_block = payload_json:match('"roles"%s*:%s*%[(.-)%]')
+                        if roles_block then
+                          local roles = {}
+                          for r in roles_block:gmatch('"([^"]+)"') do
+                            table.insert(roles, r)
+                          end
+                          jwt_roles_csv = table.concat(roles, ",")
+                        end
+
+                        local perms_block = payload_json:match('"permissions"%s*:%s*%[(.-)%]')
+                        if perms_block then
+                          local perms = {}
+                          for p in perms_block:gmatch('"([^"]+)"') do
+                            table.insert(perms, p)
+                          end
+                          jwt_perms_csv = table.concat(perms, ",")
+                        end
+                      end
+                    end
+                  end
+
+                  kong.ctx.shared.jwt_sub         = jwt_sub
+                  kong.ctx.shared.jwt_roles       = jwt_roles_csv
+                  kong.ctx.shared.jwt_permissions = jwt_perms_csv
+
+
+          - name: request-transformer
+            config:
+              append:
+                headers: 
+                   - "X-User-Id:$(shared.jwt_sub)"
+                   - "X-User-Roles:$(shared.jwt_roles)"
+                   - "X-User-Permissions:$(shared.jwt_permissions)"
       - name: order-docs-route
         paths:
           - /order-service/docs
@@ -51,6 +107,9 @@ services:
      - name: auth-api-route
        paths:
         - /api/v1/auth
+        - /api/v1/auth/.*
+        - /api/v1/admin/iam/permissions
+        - /api/v1/admin/iam/.*
        strip_path: false
      - name: auth-docs-route
        paths:
