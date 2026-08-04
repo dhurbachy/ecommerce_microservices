@@ -7,6 +7,8 @@ from schemas import OrderCreate, OrderResponse
 from services.order_service import OrderService
 from aiokafka import AIOKafkaProducer
 from kafka_client import get_kafka_producer
+from dependencies import OPARequestEnforcer 
+
 # Assume you have a session dependency injected from your database setup file
 from database import get_db
 bearer_scheme = HTTPBearer()
@@ -23,7 +25,8 @@ router = APIRouter(prefix="/orders", tags=["Orders"],dependencies=[Depends(valid
     "/", 
     response_model=OrderResponse, 
     status_code=status.HTTP_201_CREATED,
-    summary="Place Order (Asynchronous Checkout)"
+    summary="Place Order (Asynchronous Checkout)",
+    # dependencies=[Depends(OPARequestEnforcer(permission="create_order"))]
 )
 async def place_order(
     payload: OrderCreate, 
@@ -47,7 +50,8 @@ async def place_order(
 @router.get(
     "/{order_id}", 
     response_model=OrderResponse,
-    summary="Track Order Status"
+    summary="Track Order Status",
+    dependencies=[Depends(OPARequestEnforcer(permission="view_order"))]
 )
 async def get_order_status(
     order_id: uuid.UUID, 
