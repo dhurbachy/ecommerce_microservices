@@ -14,12 +14,13 @@ def hash_password(password:str)->str:
 def verify_password(password:str,hashed:str)->bool:
     return pwd_context.verify(password,hashed)
 
-def create_access_token(user_id: str, roles: list[str]) -> str:
+def create_access_token(user_id: str, roles: list[str], permissions: list[str]) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "iss": "my-auth-service",
         "sub": user_id,
         "roles": roles,
+        "permissions": permissions,
         "iat": now,
         "exp": now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
         "jti": str(uuid.uuid4()),

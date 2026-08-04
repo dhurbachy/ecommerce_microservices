@@ -4,8 +4,8 @@ from fastapi import HTTPException,status
 from sqlalchemy import select,update
 from sqlalchemy.ext.asyncio import AsyncSession
 from config import settings
-from models import RefreshToken,User,new_uuid,utcnow
-from schemas import TokenPair
+from models import RefreshToken,User,new_uuid,utcnow,Role,Permission
+from schemas import PermissionCreate, RoleCreate, TokenPair
 from security import (create_access_token,generate_refresh_token,hash_password,hash_token,verify_password)
 
 async def get_user_by_email(db:AsyncSession,email:str)->User|None:
@@ -20,6 +20,11 @@ async def create_user(db:AsyncSession,email:str,password:str)->User:
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="Email Already Registered")
     user=User(email=email,hashed_password=hash_password(password))
+    role_result = await db.execute(select(Role).where(Role.name == "user"))
+    default_role = role_result.scalars().first()
+    if default_role:
+        user.roles.append(default_role)
+        
     db.add(user)
     await db.commit()
     await db.refresh(user)
@@ -76,7 +81,7 @@ async def _revoke_family(db: AsyncSession, family_id: str) -> None:
 async def issue_token_pair(db: AsyncSession, user: User, family_id: str) -> TokenPair:
     raw_refresh = generate_refresh_token()
     await _store_refresh_token(db, user.id, raw_refresh, family_id)
-    access_token = create_access_token(user.id, user.role_list)
+    access_token = create_access_token(user.id, user.role_list,user.permission_list)
     return TokenPair(access_token=access_token, refresh_token=raw_refresh)
 
 async def login(db: AsyncSession, email: str, password: str) -> TokenPair:
@@ -127,3 +132,122 @@ async def logout(db: AsyncSession, raw_refresh_token: str) -> None:
     row = await _get_refresh_token_by_raw(db, raw_refresh_token)
     if row is not None and row.revoked_at is None:
         await _revoke_token_row(db, row)
+
+
+async def create_dynamic_permission(db: AsyncSession, payload: PermissionCreate) -> Permission:
+    result = await db.execute(select(Permission).where(Permission.name == payload.name))
+    if result.scalars().first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Permission identifier already exists")
+    
+    perm = Permission(name=payload.name, description=payload.description)
+    db.add(perm)
+    await db.commit()
+    await db.refresh(perm)
+    return perm
+
+async def get_all_permissions(db: AsyncSession) -> list[Permission]:
+    """Retrieve all explicit dynamic action permissions."""
+    result = await db.execute(select(Permission).order_by(Permission.name))
+    return list(result.scalars().all())
+
+async def get_permission_by_id(db: AsyncSession, permission_id: str) -> Permission:
+    """Retrieve a permission string layout by its database ID."""
+    permission = await db.get(Permission, permission_id)
+    if not permission:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Permission not found")
+    return permission
+
+async def update_permission(db: AsyncSession, permission_id: str, payload: PermissionCreate) -> Permission:
+    """Update a permission action context string securely."""
+    permission = await get_permission_by_id(db, permission_id)
+    
+    if permission.name != payload.name:
+        existing = await db.execute(select(Permission).where(Permission.name == payload.name))
+        if existing.scalars().first():
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Permission name already in use")
+            
+    permission.name = payload.name
+    permission.description = payload.description
+    await db.commit()
+    await db.refresh(permission)
+    return permission
+
+async def delete_permission(db: AsyncSession, permission_id: str) -> None:
+    """Remove a system permission string and detach it from all active roles."""
+    permission = await get_permission_by_id(db, permission_id)
+    await db.delete(permission)
+    await db.commit()
+
+
+async def create_dynamic_role(db: AsyncSession, payload: RoleCreate) -> Role:
+    result = await db.execute(select(Role).where(Role.name == payload.name))
+    if result.scalars().first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Role name already registered")
+        
+    role = Role(name=payload.name, description=payload.description)
+    db.add(role)
+    await db.commit()
+    await db.refresh(role)
+    return role
+
+async def get_all_roles(db: AsyncSession) -> list[Role]:
+    """Retrieve all roles registered in the system."""
+    result = await db.execute(select(Role).order_by(Role.name))
+    return list(result.scalars().all())
+
+async def get_role_by_id(db: AsyncSession, role_id: str) -> Role:
+    """Retrieve a single role container by its ID."""
+    role = await db.get(Role, role_id)
+    if not role:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found")
+    return role
+
+async def update_role(db: AsyncSession, role_id: str, payload: RoleCreate) -> Role:
+    """Update role metadata parameters safely."""
+    role = await get_role_by_id(db, role_id)
+    
+    # Check name collisions if the name is changing
+    if role.name != payload.name:
+        existing = await db.execute(select(Role).where(Role.name == payload.name))
+        if existing.scalars().first():
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Role name already in use")
+            
+    role.name = payload.name
+    role.description = payload.description
+    await db.commit()
+    await db.refresh(role)
+    return role
+
+async def delete_role(db: AsyncSession, role_id: str) -> None:
+    """Delete a role container. Cascades cleanly through association links."""
+    role = await get_role_by_id(db, role_id)
+    await db.delete(role)
+    await db.commit()
+
+
+async def link_permissions_to_role(db: AsyncSession, role_id: str, permission_ids: list[str]) -> Role:
+    role = await db.get(Role, role_id)
+    if not role:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target Role not found")
+        
+    perm_result = await db.execute(select(Permission).where(Permission.id.in_(permission_ids)))
+    valid_permissions = perm_result.scalars().all()
+    
+    # Overwrites/replaces with current authorized batch array mapping cleanly
+    role.permissions = list(valid_permissions)
+    await db.commit()
+    await db.refresh(role)
+    return role
+
+async def assign_roles_to_user(db: AsyncSession, user_id: str, role_ids: list[str]) -> User:
+    user = await db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target User not found")
+        
+    role_result = await db.execute(select(Role).where(Role.id.in_(role_ids)))
+    valid_roles = role_result.scalars().all()
+    
+    user.roles = list(valid_roles)
+    await db.commit()
+    await db.refresh(user)
+    return user

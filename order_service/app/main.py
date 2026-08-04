@@ -10,10 +10,11 @@ from routers import order_routes
 from config import settings
 from aiokafka import AIOKafkaProducer
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-
+from opa_middleware import OPAAuthorizationMiddleware
 from kafka_client import init_kafka_producer,close_kafka_producer,get_kafka_producer
 kafka_resources={}
 bearer_scheme = HTTPBearer()
+
 
 @asynccontextmanager
 async def lifespan(app:FastAPI):
@@ -35,6 +36,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(OPAAuthorizationMiddleware,opa_url=settings.OPA_URL,exclude_paths=["/order-service/docs","/order-service/openapi.json","/order-service/health"])
+
 app.include_router(order_routes.router,prefix="/api/v1")
 # app.include_router(candidate.router,prefix="/api")
 
