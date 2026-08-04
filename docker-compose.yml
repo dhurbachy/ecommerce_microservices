@@ -32,6 +32,7 @@ services:
       - BACKEND_PORT=8001
       - ORDER_DATABASE_URL=sqlite+aiosqlite:////app/data/orders.db
       - KAFKA_BOOTSTRAP_SERVERS=host.docker.internal:9092 
+      - OPA_URL=http://opa:8181/v1/data/kong/authz/allow
       - KAFKA_CONSUME_TOPIC=order-events
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -76,7 +77,21 @@ services:
     networks:
      - ecommerce-prod-net
 
-
+  opa:
+    image: openpolicyagent/opa:latest
+    ports:
+      - "8181:8181"
+    volumes:
+        - ./opa:/opt/opa
+    command:
+        - "run"
+        - "--server"
+        - "--addr"
+        - "0.0.0.0:8181"
+        - "/opt/opa/policy.rego"
+    networks:                                         
+      - ecommerce-prod-net
+   
 # 🚀 DECLARE THE VOLUMES FOR PRODUCTION PERSISTENCE
 volumes:
   order_db_volume:
